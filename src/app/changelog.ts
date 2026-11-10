@@ -10,7 +10,7 @@ export interface ChangeDay {
 export const CHANGELOG: ChangeDay[] = [
   {
     date: "2026-11-10",
-    items: ["日曆上多筆群組那一列的名稱改成用商家；沒填商家才用第一筆的名稱，再沒有就用第一筆的類別"],
+    items: ["日曆上多筆群組那一列的名稱改成用商家；沒填商家就用第一筆的類別"],
   },
   {
     date: "2026-11-07",
