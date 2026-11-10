@@ -80,6 +80,8 @@ describe("多筆群組", () => {
     if (g.kind !== "grp") throw new Error();
     expect(groupTitle(s, g.items)).toBe("全家");
     expect(groupTitle(s, [tx({ catId: "c2" })])).toBe("飲料");
+    expect(groupTitle(s, [tx({ name: "青醬海味米披薩", merchant: "Cafe in" }), tx({ name: "拿鐵" })])).toBe("Cafe in");
+    expect(groupTitle(s, [tx({ name: "青醬海味米披薩" }), tx({ name: "拿鐵" })])).toBe("青醬海味米披薩");
     expect(groupNet(g.items)).toBe(-130);
   });
 

@@ -701,10 +701,10 @@ export function groupDay(list: Tx[]): DayItem[] {
   return out.map((x) => (x.kind === "grp" && x.items.length === 1 ? { kind: "tx", t: x.items[0] } : x));
 }
 
-/** 群組在列表上的名稱：第一筆的名稱 → 商家 → 第一筆的類別 */
+/** 群組在列表上的名稱：商家 → 第一筆的名稱 → 第一筆的類別 */
 export function groupTitle(s: Settings, items: Tx[]): string {
   const f = items[0];
-  return f?.name || items.find((x) => x.merchant)?.merchant || findCategory(s, f?.catId)?.name || "多筆記錄";
+  return items.find((x) => x.merchant)?.merchant || f?.name || findCategory(s, f?.catId)?.name || "多筆記錄";
 }
 
 /** 群組合計：收入算正、支出算負 */
