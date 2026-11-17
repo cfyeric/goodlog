@@ -9,6 +9,10 @@ export interface ChangeDay {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: "2026-11-17",
+    items: ["記一筆時，數字鍵盤開著的情況下點其他欄位（付款方式、專案、日期、名稱等），鍵盤會先收起來；點金額、手續費或折扣才會再出現"],
+  },
+  {
     date: "2026-11-10",
     items: ["日曆上多筆群組那一列的名稱改成用商家；沒填商家就用第一筆的類別"],
   },

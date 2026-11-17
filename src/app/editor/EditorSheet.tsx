@@ -480,6 +480,14 @@ function EditorSheet({ req, ledger }: { req: EditorRequest; ledger: Ledger }) {
       onClickCapture={(e) => {
         if (u.armed && !(e.target as HTMLElement).closest(".danger")) ui({ armed: null });
       }}
+      onPointerDownCapture={(e) => {
+        // 數字鍵盤開著時，點到其他欄位（付款方式、專案、日期、名稱…）就先收起鍵盤；點金額、手續費、折扣才再打開
+        if (!u.padTarget) return;
+        const el = e.target as HTMLElement;
+        if (!el.closest("input, select, textarea, button, .fakein, [role=button], [role=tab]")) return;
+        if (el.closest(".pad, .keys, .quick, .amtbox, .amtplus, .feerow, .shead, .ttabs, .cats, .catpick, .sugbar")) return;
+        closePad();
+      }}
     >
       <div className="in">
         <div className="shead">
