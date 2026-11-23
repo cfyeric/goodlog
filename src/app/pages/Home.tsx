@@ -23,13 +23,19 @@ export function Home({ ledger }: { ledger: Ledger }) {
   const [Y, M] = nav.ym.split("-").map(Number);
   const pick = (ds: string) => go({ sel: ds, ym: ds.slice(0, 7) });
   const mItems = (ledger.months[nav.ym]?.items || []).filter((t) => !t.pending && t.type !== "transfer");
-  const mExp = expenseView(s, mItems).filter((t) => t.type === "expense").reduce((a, t) => a + net(t), 0);
-  const mInc = mItems.filter((t) => t.type === "income").reduce((a, t) => a + net(t), 0);
+  // 血條：月初累計到選的那天（選的日期不在這個月就算整個月）
+  const upTo = nav.sel.slice(0, 7) === nav.ym ? nav.sel : nav.ym + "-31";
+  const cItems = mItems.filter((t) => t.date <= upTo);
+  const mExp = expenseView(s, cItems).filter((t) => t.type === "expense").reduce((a, t) => a + net(t), 0);
+  const mInc = cItems.filter((t) => t.type === "income").reduce((a, t) => a + net(t), 0);
+  const lastDay = new Date(Y, M, 0).getDate();
+  const upDay = Math.min(+upTo.slice(8, 10), lastDay);
+  const hpCap = upDay >= lastDay ? `${M} 月整月` : `${M}/1–${M}/${upDay} 累計`;
   // 轉到儲蓄帳戶：另外一條，不算支出
   const mSaves = transfersOfMonth(ledger, nav.ym);
-  const mSave = mSaves.reduce((a, t) => a + (+t.amount || 0), 0);
+  const mSave = mSaves.filter((t) => t.date <= upTo).reduce((a, t) => a + (+t.amount || 0), 0);
   const anySave = useMemo(() => Object.values(ledger.months).some((m) => (m.items || []).some((t) => t.type === "transfer")), [ledger.months]);
-  const hasSave = mSave > 0 || anySave;
+  const hasSave = mSaves.length > 0 || anySave;
   const spent = txOfDay(ledger, nav.sel);
   // 轉到儲蓄帳戶的轉帳也列在當天明細（不算支出）
   const list = spent.concat(transfersOfDay(ledger, nav.sel)).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
@@ -62,7 +68,7 @@ export function Home({ ledger }: { ledger: Ledger }) {
         <MonthSwiper ym={nav.ym} onMonth={mon} render={(ym) => <MonthGrid ledger={ledger} ym={ym} sel={nav.sel} today={today} onPick={pick} />} />
       </div>
       <div className="card" style={{ marginTop: 12 }}>
-        <HpBar inc={mInc} exp={mExp} save={mSave} showSave={hasSave} />
+        <HpBar inc={mInc} exp={mExp} save={mSave} showSave={hasSave} caption={hpCap} />
       </div>
       <BudgetStrip ledger={ledger} ym={nav.ym} />
       <PendingCard ledger={ledger} />

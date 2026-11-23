@@ -5,7 +5,7 @@
  */
 import { formatMoney } from "../../core/money";
 
-export function HpBar({ inc, exp, save, showSave }: { inc: number; exp: number; save: number; showSave: boolean }) {
+export function HpBar({ inc, exp, save, showSave, caption }: { inc: number; exp: number; save: number; showSave: boolean; /** 血條上方的小字，例如「11/1–11/17 累計」 */ caption?: string }) {
   const sv = showSave ? save : 0;
   const base = Math.max(inc, exp + sv);
   const pct = (v: number) => (base > 0 ? (v / base) * 100 : 0);
@@ -13,6 +13,7 @@ export function HpBar({ inc, exp, save, showSave }: { inc: number; exp: number; 
   const label = `收入 ${formatMoney(inc)}${showSave ? `，儲蓄 ${formatMoney(sv)}` : ""}，支出 ${formatMoney(exp)}${exp + sv > inc ? "，已超過收入" : ""}`;
   return (
     <div className="hp">
+      {caption ? <div className="hpcap">{caption}</div> : null}
       <div className="hpbar" role="img" aria-label={label}>
         <i className="hpi" style={{ width: gw + "%" }} />
         <span className="hpgap" />
