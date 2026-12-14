@@ -398,8 +398,7 @@ export function cleanDraft(d: Draft): { ok: true; tx: Tx; ex: Draft["ex"] } | { 
   t.amount = evalExpr(ex.amount);
   t.fee = Math.max(0, evalExpr(ex.fee));
   t.discount = Math.max(0, evalExpr(ex.discount));
-  // 支出可以只有折扣（例如寄杯領取時環保杯折 5 元）：金額 0、折扣 5，算成 −5 的支出
-  if (!(t.amount > 0) && !(t.type === "expense" && t.amount === 0 && t.discount > 0)) return { ok: false, err: "請輸入大於 0 的金額。", openPad: true };
+  if (!(t.amount > 0)) return { ok: false, err: "請輸入大於 0 的金額。", openPad: true };
   if (!t.catId) return { ok: false, err: "請選一個類別。" };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(t.date)) return { ok: false, err: "請選擇日期。" };
   delete t.accountId;
@@ -413,6 +412,28 @@ export function cleanDraft(d: Draft): { ok: true; tx: Tx; ex: Draft["ex"] } | { 
   return { ok: true, tx: t, ex };
 }
 
+/** 只填折扣的支出要存到哪個收入類別：設定的 → 「其他收入」 → 第一個沒隱藏的收入類別 */
+export function rebateCatOf(s: Settings): Category | null {
+  const inc = (s.categories || []).filter((c) => c.type === "income");
+  return inc.find((c) => c.id === s.rebateCat) || inc.find((c) => c.name === "其他收入" && !c.hidden) || inc.find((c) => !c.hidden) || inc[0] || null;
+}
+
+/**
+ * 支出畫面金額 0、只填折扣（例如環保杯退 5 元）：改成一筆收入，金額＝折扣，類別用 rebateCatOf。
+ * 名稱、商家、專案、標籤、備註照原本的。排程、週期或分期的記錄、確認入帳不轉。
+ * 不需要轉換時回傳 null；需要但沒有收入類別時回傳錯誤訊息。
+ */
+export function rebateDraft(s: Settings, d: Draft): Draft | { err: string } | null {
+  if (d.t.type !== "expense" || d.confirmPending) return null;
+  if (d.orig && (d.orig.rec || d.orig.inst)) return null;
+  if (d.mode && (d.mode.kind !== "once" || d.mode.post !== "now")) return null;
+  const amt = evalExpr(d.ex.amount), fee = Math.max(0, evalExpr(d.ex.fee)), dis = Math.max(0, evalExpr(d.ex.discount));
+  if (amt !== 0 || fee !== 0 || !(dis > 0)) return null;
+  const c = rebateCatOf(s);
+  if (!c) return { err: "只填折扣會存成收入，但還沒有收入類別，請先到設定新增。" };
+  return { ...d, t: { ...d.t, type: "income", catId: c.id }, ex: { amount: String(dis), fee: "", discount: "" } };
+}
+
 /**
  * 存檔：驗證、清理欄位，然後依情況
  * - 新增排程（週期、分期、延後或提醒的單次）
@@ -421,6 +442,9 @@ export function cleanDraft(d: Draft): { ok: true; tx: Tx; ex: Draft["ex"] } | { 
  * newId 用來產生規則 id；today 用來產生提示訊息。
  */
 export function saveDraft(L: Ledger, d: Draft, today: DateStr, newId: () => string, readonly = false): SaveResult {
+  const rb = rebateDraft(L.settings, d);
+  if (rb && "err" in rb) return { ok: false, err: rb.err };
+  if (rb) d = rb;
   const cr = cleanDraft(d);
   if (!cr.ok) return cr;
   if (readonly) return { ok: false, err: "你沒有寫入這個帳本的權限。" };
@@ -581,7 +605,7 @@ export function saveDraft(L: Ledger, d: Draft, today: DateStr, newId: () => stri
   }
   const nk = cleanTx.date.slice(0, 7);
   months[nk] = monthOf(nk).filter((x) => x.id !== cleanTx.id).concat([cleanTx]);
-  const msg = recMsg || (d.confirmPending ? "已入帳 " + formatMoney(net(cleanTx)) : d.orig ? "已更新" : "已記下 " + formatMoney(net(cleanTx)));
+  const msg = recMsg || (d.confirmPending ? "已入帳 " + formatMoney(net(cleanTx)) : rb ? "折扣已記成收入 +" + formatMoney(net(cleanTx)) : d.orig ? "已更新" : "已記下 " + formatMoney(net(cleanTx)));
   return { ok: true, months, settings: settings !== L.settings ? settings : undefined, msg, sel: cleanTx.date };
 }
 
@@ -745,7 +769,10 @@ export function addToGroup(cur: Draft, id: string): Draft {
 export function saveGroup(L: Ledger, drafts: Draft[], origs: Tx[], shared: Tx, newId: () => string, readonly = false): SaveResult & { idx?: number } {
   const txs: Tx[] = [];
   for (let i = 0; i < drafts.length; i++) {
-    const cr = cleanDraft({ ...drafts[i], t: syncShared(shared, drafts[i].t) });
+    const d0 = { ...drafts[i], t: syncShared(shared, drafts[i].t) };
+    const rb = rebateDraft(L.settings, d0);
+    if (rb && "err" in rb) return { ok: false, err: rb.err, idx: i };
+    const cr = cleanDraft(rb || d0);
     if (!cr.ok) return { ...cr, idx: i };
     txs.push(cr.tx);
   }

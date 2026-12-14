@@ -9,7 +9,7 @@ import { recurHint, schedText } from "../../core/recurrenceText";
 import { normRule, occAt } from "../../core/recurrence";
 import {
   applyKey, catPath, confirmDraft, dateLabel, deleteGroup, deleteTx, evalExpr, KEYMAP, newDraft, planSummary, quickAmounts,
-  recRuleOf, ruleDraft, saveDraft, saveRule, saveTransfer, stopRule, suggestCats, type Draft, type PadKey, type SchedDraft, applySched, schedOpen, SAVE_ACC,
+  rebateCatOf, recRuleOf, ruleDraft, saveDraft, saveRule, saveTransfer, stopRule, suggestCats, type Draft, type PadKey, type SchedDraft, applySched, schedOpen, SAVE_ACC,
   addToGroup, deleteTxs, groupMembers, saveGroup, syncShared,
 } from "../../core/editor";
 import { useApp } from "../state";
@@ -645,6 +645,7 @@ function EditorSheet({ req, ledger }: { req: EditorRequest; ledger: Ledger }) {
               <span>金額 {formatMoney(val)}</span>
               {fee ? <span>手續費 +{formatMoney(fee)}</span> : null}
               {dis && t.type === "expense" ? <span>折扣 −{formatMoney(dis)}</span> : null}
+              {t.type === "expense" && !val && !fee && dis > 0 ? <span style={{ color: "var(--inc)" }}>存檔時記成收入（{rebateCatOf(s)?.name || "沒有收入類別"}）</span> : null}
             </div>
           ) : null}
           <div className="fgrid">

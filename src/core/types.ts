@@ -198,6 +198,8 @@ export interface Settings {
    * "topup"＝加值時就算支出（類別用悠遊卡的 svCat），用悠遊卡付的消費只記錄、不算支出
    */
   svMode?: "topup";
+  /** 支出畫面只填折扣（金額 0）時，改存成收入用的收入類別 id；不填就找「其他收入」，再沒有就用第一個收入類別 */
+  rebateCat?: string;
   categories: Category[];
   groups: Group[];
   projects: Project[];

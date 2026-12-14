@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { CHANGELOG } from "../changelog";
 import type { Ledger } from "../../core/types";
 import { findCategory } from "../../core/ledger";
+import { rebateCatOf } from "../../core/editor";
+import { OptRow } from "./common";
 import { backupJSON, exportCSV, parseBackup, restoreMonths, stamp, type RestorePreview } from "../../core/backup";
 import { useApp } from "../state";
 import { useNav } from "../nav";
@@ -118,6 +120,33 @@ export function Settings({ ledger }: { ledger: Ledger }) {
               </button>
             );
           })}
+          <OptRow label="只填折扣時記到" forId="rebate-cat">
+            <select
+              id="rebate-cat"
+              className="numin"
+              style={{ width: "auto", maxWidth: "62%" }}
+              value={rebateCatOf(s)?.id || ""}
+              onChange={(e) => {
+                const v = e.target.value;
+                setSettings((st) => ({ ...st, rebateCat: v }));
+              }}
+            >
+              {(s.groups || [])
+                .filter((g) => g.type === "income")
+                .flatMap((g) =>
+                  (s.categories || [])
+                    .filter((x) => x.groupId === g.id && (!x.hidden || x.id === rebateCatOf(s)?.id))
+                    .map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {g.name} › {x.name}
+                      </option>
+                    )),
+                )}
+            </select>
+          </OptRow>
+          <p className="pkhint" style={{ margin: "0 0 12px" }}>
+            支出畫面金額留 0、只填折扣（例如環保杯退費）時，會自動存成這個類別的收入。
+          </p>
         </div>
         <div className="card">
           <div className="lbl-s">備份與匯出</div>
