@@ -78,6 +78,8 @@ function TxRowInner({ t, s, showDate }: { t: Tx; s: Settings; showDate?: boolean
   if (t.time && !showDate) sub.push(t.time);
   if (t.tags && t.tags.length) sub.push(t.tags.map((x) => "#" + x).join(" "));
   const inc = t.type === "income";
+  // 只有折扣的支出（例如環保杯退 5 元）是負的，顯示成綠色 +
+  const pos = inc || (t.type === "expense" && net(t) < 0);
   // 加值時算支出：用悠遊卡付的消費只記錄，金額用灰色、標「不算支出」
   const svOnly = svTopupMode(s) && isSvTx(s, t);
   if (svOnly) sub.push("悠遊卡付款，不算支出");
@@ -89,7 +91,7 @@ function TxRowInner({ t, s, showDate }: { t: Tx; s: Settings; showDate?: boolean
         <span className="s" style={{ display: "block" }}>{sub.join(" · ")}</span>
       </span>
       <span className="txr">
-        <span className={"amt " + (svOnly ? "t" : inc ? "i" : "e")}>{(inc ? "+" : svOnly ? "" : "−") + formatMoney(net(t))}</span>
+        <span className={"amt " + (svOnly ? "t" : pos ? "i" : "e")}>{(pos ? "+" : svOnly ? "" : "−") + formatMoney(net(t))}</span>
         <span className="chips">
           {p ? <span className="chip proj">{p.name}</span> : null}
           {t.type === "expense" ? <span className="chip">{payOf(s, t) === "card" ? cardOf(s, t)?.name || "信用卡" : "現金"}</span> : null}

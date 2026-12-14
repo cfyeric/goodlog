@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import type { Group, Ledger, Settings, Tx } from "../../core/types";
 import { allTx, cardOf, expenseView, findCategory, findGroup, findProject, payOf } from "../../core/ledger";
-import { formatMoney, net } from "../../core/money";
+import { formatMoney, formatSigned, net } from "../../core/money";
 import { reportRange, shiftAnchor, type ReportMode } from "../../core/report";
 import { useNav, type Nav, type ReportTab } from "../nav";
 import { Ic, Seal, UiIcon, type SealLike } from "../ui/Icon";
@@ -34,14 +34,16 @@ interface Slice {
 function Donut({ sl, total, label }: { sl: Slice[]; total: number; label: string }) {
   const W = 360, H = 290, cx = W / 2, cy = H / 2, R = 106, SW = 46, r0 = R - SW / 2, C = 2 * Math.PI * r0, GAP = 30;
   let acc = 0;
+  // 比例用各塊加總（圓餅只放正的）；中間顯示的合計用 total
+  const S = sl.reduce((x, o) => x + o.v, 0) || 1;
   const gap = sl.length > 1 ? 1.6 : 0;
   // 把尾端的小項目轉到左側中間（9 點鐘方向），那裡垂直空間最多，水平引線才拉得開
   let tail = 0;
-  for (let i = sl.length - 1; i > 0 && sl[i].v / total < 0.1; i--) tail += sl[i].v / total;
+  for (let i = sl.length - 1; i > 0 && sl[i].v / S < 0.1; i--) tail += sl[i].v / S;
   const base = tail > 0 ? Math.PI - (1 - tail / 2) * 2 * Math.PI : -Math.PI / 2;
   const deg = (base * 180) / Math.PI;
   const arcs = sl.map((o) => {
-    const len = (o.v / total) * C;
+    const len = (o.v / S) * C;
     const off = -acc;
     const a0 = (acc / C) * 2 * Math.PI + base, a1 = ((acc + len) / C) * 2 * Math.PI + base;
     acc += len;
@@ -127,7 +129,7 @@ function Donut({ sl, total, label }: { sl: Slice[]; total: number; label: string
     }
     return o + "…";
   };
-  const aria = label + "比例：" + sl.map((o) => o.name + " " + Math.round((o.v / total) * 1000) / 10 + "%").join("，");
+  const aria = label + "比例：" + sl.map((o) => o.name + " " + Math.round((o.v / S) * 1000) / 10 + "%").join("，");
   return (
     <svg className="bigdonut" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={aria}>
       {arcs.map((x, i) => (
@@ -154,7 +156,7 @@ function Donut({ sl, total, label }: { sl: Slice[]; total: number; label: string
               {cut(l.o.name, cx - R - 14 - 2)}
             </text>
             <text x={tx} y={(l.y + 12).toFixed(1)} textAnchor={anc} fontSize="11" fill="var(--muted-foreground)" fontFamily="Geist,sans-serif">
-              {pct1(l.o.v, total)}%
+              {pct1(l.o.v, S)}%
             </text>
           </g>
         );
@@ -263,7 +265,7 @@ function Overview({ s, tx, saves, showSave }: { s: Settings; tx: Tx[]; saves: Tx
   });
   const gl = Object.entries(groups).sort((a, b) => b[1].v - a[1].v);
   const pctOf = (v: number) => (E ? pct1(v, E) : "0.0");
-  const top3 = gl.slice(0, 3);
+  const top3 = gl.filter((x) => x[1].v > 0).slice(0, 3);
   const top = exp.slice().sort((a, b) => net(b) - net(a)).slice(0, 20);
   return (
     <div className="stack">
@@ -500,6 +502,8 @@ function ReportTabView({ s, tx: inRange, nav }: { s: Settings; tx: Tx[]; nav: Na
   }
   const ents = [...m.values()].sort((a, b) => b.v - a.v);
   const tot = ents.reduce((a, o) => a + o.v, 0);
+  // 圓餅只畫正的（只有折扣的支出可能讓某個類別合計變負）
+  const ptot = ents.reduce((a, o) => a + Math.max(0, o.v), 0);
   ents.forEach((o, i) => {
     if (!o.col) o.col = drillG ? shade(drillG.color || "#8A8F8B", i) : shade(base, i);
     if (!o.obj) o.obj = { name: o.name, color: o.col, icon: o.icon };
@@ -508,7 +512,8 @@ function ReportTabView({ s, tx: inRange, nav }: { s: Settings; tx: Tx[]; nav: Na
   const sl: Slice[] = [];
   let other = 0;
   ents.forEach((o, i) => {
-    if (i < 7 && (o.v / tot >= 0.03 || i < 3)) sl.push({ name: o.name, v: o.v, col: o.col! });
+    if (o.v <= 0) return;
+    if (i < 7 && (o.v / ptot >= 0.03 || i < 3)) sl.push({ name: o.name, v: o.v, col: o.col! });
     else other += o.v;
   });
   if (other > 0) sl.push({ name: "其他", v: other, col: "var(--muted-foreground)" });
@@ -539,7 +544,7 @@ function ReportTabView({ s, tx: inRange, nav }: { s: Settings; tx: Tx[]; nav: Na
                 </span>
                 <span className="pc">{pct1(o.v, tot)}%</span>
                 <b className="num" style={{ color: col }}>
-                  {formatMoney(o.v)}
+                  {formatSigned(o.v)}
                 </b>
                 {clickable ? <Ic name="chevron-right" /> : null}
               </>

@@ -2,7 +2,7 @@ import { useMemo, type CSSProperties } from "react";
 import type { Ledger } from "../../core/types";
 import { pd, ymd } from "../../core/dates";
 import { countsAsExpense, expenseView, findCategory, pendingList, transfersOfDay, transfersOfMonth, txOfDay } from "../../core/ledger";
-import { formatMoney, net } from "../../core/money";
+import { formatMoney, formatSigned, net } from "../../core/money";
 import { budgetAlerts, type BudgetStatus } from "../../core/budget";
 import { useApp } from "../state";
 import { useNav } from "../nav";
@@ -76,7 +76,7 @@ export function Home({ ledger }: { ledger: Ledger }) {
         <h2 className="num">
           {sd.getMonth() + 1}/{sd.getDate()} {WD[sd.getDay()]}
         </h2>
-        <span>{spent.length ? "支出 " + formatMoney(dExp) : ""}</span>
+        <span>{spent.length ? "支出 " + formatSigned(dExp) : ""}</span>
       </div>
       {list.length ? (
         <div className="card" style={{ padding: "4px 12px" }}>
@@ -237,7 +237,7 @@ function PendingCard({ ledger }: { ledger: Ledger }) {
       </div>
       {ps.map((t) => {
         const c = findCategory(s, t.catId);
-        const inc = t.type === "income";
+        const inc = t.type === "income" || net(t) < 0;
         return (
           <div className="irow" key={t.id}>
             <span className="d">

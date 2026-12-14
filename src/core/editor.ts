@@ -231,10 +231,13 @@ export interface FieldSuggestion {
 /**
  * 名稱、商家的常用選項。
  * 另一個欄位已填時，先列出曾經一起出現過的值（商家 → 買過的品項；品項 → 買過的店家），
- * 再列出同類別常用的值（同類別不到 3 個就補上其他類別的）。
+ * 再列出同一個主類別常用的值（同子類別的優先；不到 3 個就補上其他類別的）。
  */
 export function fieldSuggest(L: Ledger, t: Tx, field: "name" | "merchant", q: string, names: { name: string; merchant: string }): FieldSuggestion {
   const cid = t.catId;
+  // 同一個主類別底下的子類別都算（例如 正餐、點心 都在 餐飲 底下），同一個子類別的排前面
+  const gOf = new Map((L.settings.categories || []).map((c) => [c.id, c.groupId]));
+  const gid = cid ? gOf.get(cid) : undefined;
   const nm = names.name || "";
   const d0 = pd(t.date);
   const otherF = field === "name" ? "merchant" : "name";
@@ -245,10 +248,12 @@ export function fieldSuggest(L: Ledger, t: Tx, field: "name" | "merchant", q: st
     for (const k in L.months)
       for (const x of L.months[k].items || []) {
         if (x.type !== t.type || x.id === t.id) continue;
-        if (useCat && x.catId !== cid) continue;
+        const same = x.catId === cid;
+        if (useCat && !same && !(gid && x.catId && gOf.get(x.catId) === gid)) continue;
         const v = (x[field] || "").trim();
         if (!v) continue;
         let w = wOf(x);
+        if (useCat && same) w *= 2;
         if (field === "merchant" && nm && x.name === nm) w *= 3;
         m.set(v, (m.get(v) || 0) + w);
       }
@@ -393,7 +398,8 @@ export function cleanDraft(d: Draft): { ok: true; tx: Tx; ex: Draft["ex"] } | { 
   t.amount = evalExpr(ex.amount);
   t.fee = Math.max(0, evalExpr(ex.fee));
   t.discount = Math.max(0, evalExpr(ex.discount));
-  if (!(t.amount > 0)) return { ok: false, err: "請輸入大於 0 的金額。", openPad: true };
+  // 支出可以只有折扣（例如寄杯領取時環保杯折 5 元）：金額 0、折扣 5，算成 −5 的支出
+  if (!(t.amount > 0) && !(t.type === "expense" && t.amount === 0 && t.discount > 0)) return { ok: false, err: "請輸入大於 0 的金額。", openPad: true };
   if (!t.catId) return { ok: false, err: "請選一個類別。" };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(t.date)) return { ok: false, err: "請選擇日期。" };
   delete t.accountId;
