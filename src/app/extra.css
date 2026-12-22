@@ -74,3 +74,7 @@ body{margin:0}
 /* 對話框裡只有圖示的按鈕（例如加值的刪除）：圖示要有固定大小，iPhone 上才不會變成看不見 */
 .dlg .btn>svg{width:18px;height:18px;flex:none}
 .hpcap{font-size:12px;color:var(--muted-foreground);margin:0 0 8px}
+
+/* 編輯畫面「複製成新的一筆」 */
+.copybtn{width:100%;margin:0 0 10px;display:flex;align-items:center;justify-content:center;gap:8px}
+.copybtn svg{width:18px;height:18px}

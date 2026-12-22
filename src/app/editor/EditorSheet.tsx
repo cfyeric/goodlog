@@ -8,7 +8,7 @@ import { postBase, ruleMode } from "../../core/recurrence";
 import { recurHint, schedText } from "../../core/recurrenceText";
 import { normRule, occAt } from "../../core/recurrence";
 import {
-  applyKey, catPath, confirmDraft, dateLabel, deleteGroup, deleteTx, evalExpr, KEYMAP, newDraft, planSummary, quickAmounts,
+  applyKey, catPath, confirmDraft, copyDraft, dateLabel, deleteGroup, deleteTx, evalExpr, KEYMAP, newDraft, planSummary, quickAmounts,
   rebateCatOf, recRuleOf, ruleDraft, saveDraft, saveRule, saveTransfer, stopRule, suggestCats, type Draft, type PadKey, type SchedDraft, applySched, schedOpen, SAVE_ACC,
   addToGroup, deleteTxs, groupMembers, saveGroup, syncShared,
 } from "../../core/editor";
@@ -49,7 +49,7 @@ export function EditorHost() {
   if (!editor || !ledger) return null;
   return (
     <div id="sheetRoot">
-      <EditorSheet key={(editor.rule ? "rule:" + editor.rule : editor.tx?.id || "new") + (editor.confirmPending ? "c" : "")} req={editor} ledger={ledger} />
+      <EditorSheet key={(editor.rule ? "rule:" + editor.rule : editor.tx?.id || (editor.copy ? "copy:" + editor.copy.id : "new")) + (editor.confirmPending ? "c" : "")} req={editor} ledger={ledger} />
     </div>
   );
 }
@@ -57,13 +57,14 @@ export function EditorHost() {
 function EditorSheet({ req, ledger }: { req: EditorRequest; ledger: Ledger }) {
   const { today, commit, canWrite, toast, mode: storeMode } = useApp();
   const { nav, go } = useNav();
-  const { closeEditor } = useOverlay();
+  const { closeEditor, openEditor } = useOverlay();
   const s = ledger.settings;
   // 編輯排程：規則本身（不是某一筆記錄）
   const rule0 = req.rule ? (s.recurs || []).find((x) => x.id === req.rule) || null : null;
   const rule = rule0 ? normRule(rule0) : null;
   const [d, setD] = useState<Draft>(() => {
     if (rule) return ruleDraft(rule, uid8());
+    if (req.copy) return copyDraft(ledger, req.copy, { date: today, now: new Date(), id: uid8() });
     const base = req.confirmPending && req.tx ? confirmDraft(ledger, req.tx, uid8(), new Date()) : newDraft(ledger, req.tx, { date: req.date || nav.sel, now: new Date(), id: uid8() });
     if (req.prefill) {
       base.t = { ...base.t, ...req.prefill.t };
@@ -75,6 +76,14 @@ function EditorSheet({ req, ledger }: { req: EditorRequest; ledger: Ledger }) {
   const t = d.t;
   // 多筆群組：list[idx] 是正在編輯的那筆（內容以 d 為準），origs 是打開時群組裡原本的記錄
   const [gp, setGp] = useState<{ list: Draft[]; idx: number; origs: Tx[] }>(() => {
+    if (req.copy && req.copy.grp) {
+      const ms = groupMembers(ledger, req.copy);
+      if (ms.length > 1) {
+        const now = new Date();
+        const idx = Math.max(0, ms.findIndex((m) => m.id === req.copy!.id));
+        return { list: ms.map((m, i) => (i === idx ? d : copyDraft(ledger, m, { date: d.t.date, now, id: uid8() }))), idx, origs: [] };
+      }
+    }
     if (!req.tx || !req.tx.grp || req.confirmPending) return { list: [d], idx: 0, origs: req.tx && !req.confirmPending ? [req.tx] : [] };
     const ms = groupMembers(ledger, req.tx);
     const now = new Date();
@@ -86,8 +95,8 @@ function EditorSheet({ req, ledger }: { req: EditorRequest; ledger: Ledger }) {
   const grpOrig = gp.origs.length > 1;
   const [u, setU] = useState<UiState>(() => ({
     tab: null,
-    group: rule ? findCategory(s, rule.tpl.catId)?.groupId || null : req.tx ? findCategory(s, req.tx.catId)?.groupId || null : req.prefill?.t.catId ? findCategory(s, req.prefill.t.catId)?.groupId || null : null,
-    collapsed: rule ? !!findCategory(s, rule.tpl.catId) : req.confirmPending ? true : !!(req.tx?.catId || req.prefill?.t.catId),
+    group: rule ? findCategory(s, rule.tpl.catId)?.groupId || null : req.copy ? findCategory(s, req.copy.catId)?.groupId || null : req.tx ? findCategory(s, req.tx.catId)?.groupId || null : req.prefill?.t.catId ? findCategory(s, req.prefill.t.catId)?.groupId || null : null,
+    collapsed: rule ? !!findCategory(s, rule.tpl.catId) : req.copy ? !!req.copy.catId : req.confirmPending ? true : !!(req.tx?.catId || req.prefill?.t.catId),
     padTarget: rule || (req.tx && !req.confirmPending) ? null : "amount",
     padClosing: null,
     feeDlg: null,
@@ -769,6 +778,19 @@ function EditorSheet({ req, ledger }: { req: EditorRequest; ledger: Ledger }) {
           <div className="err" id="err" role="alert">
             {u.err}
           </div>
+          {d.orig && !rule && !req.confirmPending && (d.orig.type === "expense" || d.orig.type === "income") ? (
+            <button
+              className="btn copybtn"
+              onClick={() => {
+                closeEditor();
+                openEditor({ copy: req.tx!, tx: null });
+                toast(grpOrig ? `已複製整組（${gp.origs.length} 筆），日期改成今天，確認後按右上角儲存` : "已複製，日期改成今天，確認後按右上角儲存");
+              }}
+            >
+              <UiIcon name="copy" />
+              {grpOrig ? `複製整組成新的一筆（${gp.origs.length} 筆）` : "複製成新的一筆"}
+            </button>
+          ) : null}
           {rule ? (
             <button className={"danger" + (u.armed === "rule" ? " arm" : "")} onClick={delRule}>
               {u.armed === "rule" ? "再按一次，刪除這個排程" : "刪除這個排程（已記的保留）"}

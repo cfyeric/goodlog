@@ -412,6 +412,39 @@ export function cleanDraft(d: Draft): { ok: true; tx: Tx; ex: Draft["ex"] } | { 
   return { ok: true, tx: t, ex };
 }
 
+/**
+ * 複製一筆記錄：開一筆新的，類別、金額、手續費、折扣、付款方式與卡片、專案、名稱、商家、標籤、備註照原本的；
+ * 日期用 opts.date、時間用現在。發票號碼、週期／分期、待入帳、對帳、群組這些不帶過去。
+ */
+export function copyDraft(L: Ledger, tx: Tx, opts: { date: DateStr; now: Date; id: string }): Draft {
+  const base = newDraft(L, null, opts);
+  const src = newDraft(L, tx, opts).t;
+  const archivedCard = !!(src.cardId && cardOf(L.settings, src)?.archived);
+  const archivedProj = !!(tx.projectId && findProject(L.settings, tx.projectId)?.archived);
+  const t: Tx = {
+    ...base.t,
+    type: tx.type,
+    catId: tx.catId ?? null,
+    amount: +tx.amount || 0,
+    fee: +(tx.fee ?? 0) || 0,
+    discount: tx.type === "expense" ? +(tx.discount ?? 0) || 0 : 0,
+    name: tx.name || "",
+    merchant: tx.merchant || "",
+    tags: [...(tx.tags || [])],
+    note: tx.note || "",
+  };
+  if (tx.type === "expense") {
+    t.pay = src.pay;
+    t.cardId = archivedCard ? base.t.cardId : src.cardId;
+  }
+  if (!archivedProj) t.projectId = tx.projectId || "";
+  return {
+    ...base,
+    t,
+    ex: { amount: t.amount ? String(t.amount) : "", fee: t.fee ? String(t.fee) : "", discount: t.discount ? String(t.discount) : "" },
+  };
+}
+
 /** 只填折扣的支出要存到哪個收入類別：設定的 → 「其他收入」 → 第一個沒隱藏的收入類別 */
 export function rebateCatOf(s: Settings): Category | null {
   const inc = (s.categories || []).filter((c) => c.type === "income");

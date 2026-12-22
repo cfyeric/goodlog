@@ -11,6 +11,8 @@ export interface EditorRequest {
   date?: string;
   /** 編輯排程（帳戶頁的週期與分期排程）：規則 id */
   rule?: string;
+  /** 複製這筆（或它所在的整組）成新的記錄 */
+  copy?: Tx;
   /** 新增時預先填好的內容（帳單比對「補記」用） */
   prefill?: { t: Partial<Tx>; ex: Partial<{ amount: string; fee: string; discount: string }>; fromImp?: { desc: string } };
 }

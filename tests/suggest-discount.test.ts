@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fieldSuggest, newDraft, rebateDraft, saveDraft } from "../src/core/editor";
+import { copyDraft, fieldSuggest, newDraft, rebateDraft, saveDraft } from "../src/core/editor";
 import { net } from "../src/core/money";
 import type { Category } from "../src/core/types";
 import { ledger, tx } from "./helpers";
@@ -59,5 +59,26 @@ describe("只填折扣的支出存成收入", () => {
 
   it("金額 0、沒有折扣還是不能存", () => {
     expect(saveDraft(L, { ...d, ex: { amount: "", fee: "", discount: "" } }, "2026-12-14", () => "x").ok).toBe(false);
+  });
+});
+
+describe("複製成新的一筆", () => {
+  const src = tx({ id: "a1", catId: "meal", amount: 120, fee: 2, discount: 10, merchant: "葡吉", name: "包子", tags: ["早餐"], note: "外帶", invoice: "AB12345678", grp: "g1", rc: "next", rec: { id: "r1", i: 3 }, date: "2026-12-01", time: "08:00" });
+  const L = ledger([src], { categories: CATS });
+  const d = copyDraft(L, src, { date: "2026-12-22", now: new Date(2026, 11, 22, 17, 30), id: "new1" });
+
+  it("內容照原本的，日期和時間用現在", () => {
+    expect(d.orig).toBeNull();
+    expect(d.t).toMatchObject({ id: "new1", catId: "meal", amount: 120, fee: 2, discount: 10, merchant: "葡吉", name: "包子", tags: ["早餐"], note: "外帶", date: "2026-12-22", time: "17:30" });
+    expect(d.ex).toEqual({ amount: "120", fee: "2", discount: "10" });
+  });
+
+  it("發票、群組、對帳、週期不帶過去", () => {
+    for (const k of ["invoice", "grp", "rc", "rec", "inst", "pending"]) expect((d.t as unknown as Record<string, unknown>)[k]).toBeUndefined();
+  });
+
+  it("改標籤不會動到原本的記錄", () => {
+    d.t.tags!.push("x");
+    expect(src.tags).toEqual(["早餐"]);
   });
 });
